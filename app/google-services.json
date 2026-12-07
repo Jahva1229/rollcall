@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "267815090839",
+    "project_id": "rolltally",
+    "storage_bucket": "rolltally.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:267815090839:android:50dc2dab9906368f0147d2",
+        "android_client_info": {
+          "package_name": "com.example.rollcall"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCsXfXRBK8IwJOQBvylGnX3BjkaCIC4c1Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

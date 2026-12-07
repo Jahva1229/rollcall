@@ -1,0 +1,17 @@
+# Gradle / build output
+.gradle/
+build/
+captures/
+.cxx/
+
+# Local machine config (contains your SDK path)
+local.properties
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+.DS_Store
+
+# Keystores - never commit a signing key
+*.jks
+*.keystore

@@ -1,0 +1,54 @@
+package com.example.rollcall
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.example.rollcall.ui.theme.RollcallTheme
+
+// ============================================================
+// Two gates, then the app
+// ============================================================
+// Not signed in -> Login. Signed in but no table chosen -> the table picker.
+// Both chosen -> the Roll screen. Neither gate is pushed on a back stack, so
+// Back never lands on a screen already passed.
+
+class MainActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Must run before any ViewModel reads settings, or they stay at their defaults.
+        SettingsRepository.init(this)
+
+        setContent {
+            RollcallTheme {
+                AuthGate {
+
+                    // Which table this device is rolling into.
+                    // rememberSaveable, so a rotation does not throw you back to the picker.
+                    var tableId by rememberSaveable { mutableStateOf("") }
+                    var tableName by rememberSaveable { mutableStateOf("") }
+                    var characterName by rememberSaveable { mutableStateOf("") }
+
+                    if (tableId.isEmpty()) {
+                        TableGateScreen(onEntered = { id, name, character ->
+                            tableId = id
+                            tableName = name
+                            characterName = character
+                        })
+                    } else {
+                        RollScreen(
+                            tableId = tableId,
+                            tableName = tableName,
+                            characterName = characterName
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
