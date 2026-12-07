@@ -15,9 +15,9 @@ import com.example.rollcall.ui.theme.RollcallTheme
 // ============================================================
 // Two gates, then the app
 // ============================================================
-// Not signed in -> Login. Signed in but no table chosen -> the table picker.
-// Both chosen -> the tabs. Neither gate is pushed on a back stack, so Back
-// never lands on a screen already passed.
+// Not signed in -> Login. Signed in but no table open -> the Tables list.
+// A table open -> the tabs. Nothing is pushed on a back stack, so Back never
+// lands on a screen already passed.
 
 class MainActivity : ComponentActivity() {
 
@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
                     var characterName by rememberSaveable { mutableStateOf("") }
 
                     if (tableId.isEmpty()) {
-                        TableGateScreen(onEntered = { id, name, character ->
+                        TablesScreen(onEntered = { id, name, character ->
                             tableId = id
                             tableName = name
                             characterName = character
@@ -63,7 +63,8 @@ class MainActivity : ComponentActivity() {
                         AppScaffold(
                             tableId = tableId,
                             tableName = tableName,
-                            characterName = characterName
+                            characterName = characterName,
+                            onBackToTables = { tableId = "" }
                         )
                     }
                 }

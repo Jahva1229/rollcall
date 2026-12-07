@@ -9,15 +9,6 @@ import com.google.firebase.firestore.Query
 // Rolls in a table's feed
 // ============================================================
 
-// What the Table screen shows: a trimmed view of the stored document.
-data class FeedRoll(
-    val rollerName: String,
-    val label: String,
-    val total: Int,
-    val isCrit: Boolean,
-    val isFumble: Boolean
-)
-
 object RollRepository {
 
     private val db = FirebaseFirestore.getInstance()
@@ -43,7 +34,6 @@ object RollRepository {
             "kept" to result.kept,
             "modifier" to result.modifier,
             "total" to result.total,
-            "mode" to result.mode.name,
             // Worked out by the roller from their own crit setting and then
             // stored, so every member sees the same badge on the same roll.
             "isCrit" to result.isCrit,
@@ -64,7 +54,7 @@ object RollRepository {
 
     fun observeRolls(
         tableId: String,
-        onChange: (List<FeedRoll>) -> Unit
+        onChange: (List<RollItem>) -> Unit
     ): ListenerRegistration =
         db.collection("tables").document(tableId)
             .collection("rolls")
@@ -74,8 +64,13 @@ object RollRepository {
                 if (snapshot == null) return@addSnapshotListener
                 onChange(
                     snapshot.documents.map { doc ->
-                        FeedRoll(
-                            rollerName = doc.getString("rollerName") ?: "?",
+                        RollItem(
+                            id = doc.id,
+                            authorName = doc.getString("rollerName") ?: "?",
+                            // A pending server timestamp reads as null until
+                            // the write lands, so sort it as "just now".
+                            createdAtMs = doc.getTimestamp("createdAt")?.toDate()?.time
+                                ?: System.currentTimeMillis(),
                             label = doc.getString("label") ?: "",
                             total = (doc.getLong("total") ?: 0L).toInt(),
                             isCrit = doc.getBoolean("isCrit") ?: false,

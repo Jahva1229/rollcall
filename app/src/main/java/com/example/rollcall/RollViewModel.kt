@@ -10,21 +10,19 @@ import kotlinx.coroutines.launch
 // ============================================================
 // Screen state
 // ============================================================
-// One immutable object holding everything the Roll screen draws. Notation is
-// derived here rather than stored, so it can never fall out of step with the
-// dice it describes.
+// The typed notation is the single source of truth. The chips and steppers
+// rewrite that text rather than holding separate numbers, so the two can
+// never disagree.
 
 data class RollUiState(
-    val dieSides: Int = 20,
-    val count: Int = 1,
-    val modifier: Int = 0,
-    val mode: RollMode = RollMode.NORMAL,
+    val notationText: String = "1d20",
     val label: String = "",
     val lastResult: RollResult? = null,
     val error: String? = null,
     val settings: AppSettings = AppSettings()
 ) {
-    val notation: String get() = Dice.notation(dieSides, count, modifier, mode)
+    val spec: DiceSpec? get() = Dice.parse(notationText)
+    val canRoll: Boolean get() = spec != null
 }
 
 // ============================================================
@@ -36,8 +34,8 @@ class RollViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(RollUiState())
     val uiState = _uiState.asStateFlow()
 
-    // The default die should seed the picker on first open, but must not yank
-    // it back later while the user is choosing dice.
+    // The default die seeds the field on first open, but must not yank it
+    // back later while someone is editing.
     private var appliedDefaultDie = false
 
     // ---- keep the screen in step with stored settings ----
@@ -46,9 +44,11 @@ class RollViewModel : ViewModel() {
         viewModelScope.launch {
             SettingsRepository.settings().collect { settings ->
                 _uiState.update { state ->
-                    val seeded = if (!appliedDefaultDie) settings.defaultDie else state.dieSides
+                    val seeded =
+                        if (appliedDefaultDie) state.notationText
+                        else "1d${settings.defaultDie}"
                     appliedDefaultDie = true
-                    state.copy(settings = settings, dieSides = seeded)
+                    state.copy(settings = settings, notationText = seeded)
                 }
             }
         }
@@ -68,32 +68,43 @@ class RollViewModel : ViewModel() {
 
     // ---- building the roll ----
 
-    fun selectDie(sides: Int) = _uiState.update { it.copy(dieSides = sides) }
-
-    fun changeCount(delta: Int) = _uiState.update {
-        it.copy(count = (it.count + delta).coerceIn(1, 20))
-    }
-
-    fun changeModifier(delta: Int) = _uiState.update {
-        it.copy(modifier = (it.modifier + delta).coerceIn(-20, 20))
-    }
-
-    fun setMode(mode: RollMode) = _uiState.update { it.copy(mode = mode) }
+    fun setNotation(text: String) = _uiState.update { it.copy(notationText = text) }
 
     fun setLabel(label: String) = _uiState.update { it.copy(label = label) }
+
+    fun selectDie(sides: Int) = editSpec { it.copy(sides = sides) }
+
+    fun changeCount(delta: Int) = editSpec {
+        val count = (it.count + delta).coerceIn(1, Dice.MAX_COUNT)
+        it.copy(count = count, keepCount = it.keepCount.coerceAtMost(count))
+    }
+
+    fun changeModifier(delta: Int) = editSpec {
+        it.copy(modifier = (it.modifier + delta).coerceIn(-Dice.MAX_MODIFIER, Dice.MAX_MODIFIER))
+    }
+
+    fun setKeepMode(mode: KeepMode) = editSpec {
+        it.copy(
+            keepMode = mode,
+            keepCount = if (mode == KeepMode.ALL) 1 else it.keepCount.coerceAtMost(it.count)
+        )
+    }
+
+    // Every control edits the parsed expression and writes the text back. If
+    // the field currently holds nonsense, the controls start from a plain d20
+    // rather than refusing to work.
+    private fun editSpec(change: (DiceSpec) -> DiceSpec) = _uiState.update { state ->
+        val base = state.spec ?: DiceSpec()
+        state.copy(notationText = change(base).notation)
+    }
 
     // ---- throwing it ----
 
     fun roll() {
-        val s = _uiState.value
-        val result = Dice.roll(
-            sides = s.dieSides,
-            count = s.count,
-            modifier = s.modifier,
-            mode = s.mode,
-            label = s.label,
-            critOn = s.settings.critRule.threshold   // the user's own crit rule
-        )
+        val state = _uiState.value
+        val spec = state.spec ?: return
+
+        val result = Dice.roll(spec, state.label, state.settings.critRule.threshold)
 
         // Show it straight away; the write runs behind it. Firestore queues
         // writes while offline, so this still works with no signal.
@@ -111,18 +122,4 @@ class RollViewModel : ViewModel() {
             )
         }
     }
-
-    // ---- changing settings ----
-
-    fun setShakeSensitivity(v: ShakeSensitivity) = viewModelScope.launch {
-        SettingsRepository.setShakeSensitivity(v)
-    }
-
-    fun setHaptics(v: Boolean) = viewModelScope.launch { SettingsRepository.setHaptics(v) }
-
-    fun setDefaultDie(v: Int) = viewModelScope.launch { SettingsRepository.setDefaultDie(v) }
-
-    fun setCritRule(v: CritRule) = viewModelScope.launch { SettingsRepository.setCritRule(v) }
-
-    fun setTheme(v: ThemeChoice) = viewModelScope.launch { SettingsRepository.setTheme(v) }
 }
