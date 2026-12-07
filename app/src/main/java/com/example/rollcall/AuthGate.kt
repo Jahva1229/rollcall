@@ -7,6 +7,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.google.firebase.auth.FirebaseAuth
+
+// ============================================================
+// Who gets to see the app
+// ============================================================
+// Login is rendered instead of the app, never pushed on top of it, so Back
+// from inside never lands on a screen the user already passed.
+
 @Composable
 fun AuthGate(content: @Composable () -> Unit) {
 

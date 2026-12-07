@@ -24,8 +24,7 @@ import androidx.compose.ui.unit.dp
 // Sign in / create account
 // ============================================================
 // One screen with a toggle rather than two, because at this stage the only difference between them is which Firebase call runs.
-// Test1 Lgin: test01@gmail.com / testpass01
-// Test2 Lgin: test02@gmail.com / testpass02
+
 @Composable
 fun LoginScreen(modifier: Modifier = Modifier) {
 
