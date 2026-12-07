@@ -2,7 +2,6 @@ package com.example.rollcall
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -22,7 +21,6 @@ data class RollUiState(
     val mode: RollMode = RollMode.NORMAL,
     val label: String = "",
     val lastResult: RollResult? = null,
-    val feed: List<FeedRoll> = emptyList(),
     val error: String? = null,
     val settings: AppSettings = AppSettings()
 ) {
@@ -56,29 +54,16 @@ class RollViewModel : ViewModel() {
         }
     }
 
-    // ---- where this device posts, and the live feed from there ----
+    // ---- where this device posts ----
+    // Reading the table back is the Table screen's job; this only needs to
+    // know where a roll goes and whose name rides on it.
 
     private var tableId: String? = null
     private var characterName: String = ""
-    private var feedListener: ListenerRegistration? = null
 
     fun setTable(tableId: String, characterName: String) {
-        if (this.tableId == tableId) return      // already listening to this one
-
         this.tableId = tableId
         this.characterName = characterName
-
-        feedListener?.remove()
-        feedListener = RollRepository.observeRolls(tableId) { rolls ->
-            _uiState.update { it.copy(feed = rolls) }
-        }
-    }
-
-    // Firestore keeps a listener alive until told not to, and a ViewModel
-    // outliving its screen is exactly when that leaks.
-    override fun onCleared() {
-        super.onCleared()
-        feedListener?.remove()
     }
 
     // ---- building the roll ----

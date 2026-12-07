@@ -3,18 +3,21 @@ package com.example.rollcall
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rollcall.ui.theme.RollcallTheme
 
 // ============================================================
 // Two gates, then the app
 // ============================================================
 // Not signed in -> Login. Signed in but no table chosen -> the table picker.
-// Both chosen -> the Roll screen. Neither gate is pushed on a back stack, so
-// Back never lands on a screen already passed.
+// Both chosen -> the tabs. Neither gate is pushed on a back stack, so Back
+// never lands on a screen already passed.
 
 class MainActivity : ComponentActivity() {
 
@@ -25,11 +28,27 @@ class MainActivity : ComponentActivity() {
         SettingsRepository.init(this)
 
         setContent {
-            RollcallTheme {
+            // The theme is the one setting read outside a single screen, so it
+            // is collected here, above everything it affects.
+            // remember, or settings() hands back a new Flow on every
+            // recomposition and the collection restarts each time.
+            val settingsFlow = remember { SettingsRepository.settings() }
+            val settings by settingsFlow.collectAsStateWithLifecycle(AppSettings())
+
+            val dark = when (settings.theme) {
+                ThemeChoice.SYSTEM -> isSystemInDarkTheme()
+                ThemeChoice.LIGHT -> false
+                ThemeChoice.DARK -> true
+            }
+
+            // Dynamic colour off, so Light and Dark follow the user's choice
+            // rather than the wallpaper.
+            RollcallTheme(darkTheme = dark, dynamicColor = false) {
                 AuthGate {
 
                     // Which table this device is rolling into.
-                    // rememberSaveable, so a rotation does not throw you back to the picker.
+                    // rememberSaveable, so a rotation does not throw you back
+                    // to the picker.
                     var tableId by rememberSaveable { mutableStateOf("") }
                     var tableName by rememberSaveable { mutableStateOf("") }
                     var characterName by rememberSaveable { mutableStateOf("") }
@@ -41,7 +60,7 @@ class MainActivity : ComponentActivity() {
                             characterName = character
                         })
                     } else {
-                        RollScreen(
+                        AppScaffold(
                             tableId = tableId,
                             tableName = tableName,
                             characterName = characterName

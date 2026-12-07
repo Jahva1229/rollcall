@@ -9,12 +9,10 @@ import com.google.firebase.firestore.Query
 // Rolls in a table's feed
 // ============================================================
 
-// What the feed strip shows: a trimmed view of the stored document.
+// What the Table screen shows: a trimmed view of the stored document.
 data class FeedRoll(
-    val id: String,
     val rollerName: String,
     val label: String,
-    val notation: String,
     val total: Int,
     val isCrit: Boolean,
     val isFumble: Boolean
@@ -71,16 +69,14 @@ object RollRepository {
         db.collection("tables").document(tableId)
             .collection("rolls")
             .orderBy("createdAt", Query.Direction.DESCENDING)
-            .limit(10)
+            .limit(50)
             .addSnapshotListener { snapshot, _ ->
                 if (snapshot == null) return@addSnapshotListener
                 onChange(
                     snapshot.documents.map { doc ->
                         FeedRoll(
-                            id = doc.id,
                             rollerName = doc.getString("rollerName") ?: "?",
                             label = doc.getString("label") ?: "",
-                            notation = doc.getString("notation") ?: "",
                             total = (doc.getLong("total") ?: 0L).toInt(),
                             isCrit = doc.getBoolean("isCrit") ?: false,
                             isFumble = doc.getBoolean("isFumble") ?: false

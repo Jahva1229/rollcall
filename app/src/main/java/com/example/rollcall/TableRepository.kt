@@ -2,6 +2,7 @@ package com.example.rollcall
 
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 
 // ============================================================
 // Tables: the rooms rolls are posted into
@@ -43,6 +44,23 @@ object TableRepository {
             .addOnSuccessListener { ref -> onReady(ref.id, code) }
             .addOnFailureListener { onError(it.message ?: "Could not create the table") }
     }
+
+    // ---- watching one ----
+    // The join code and the member count both live on the table document, so
+    // one listener keeps the header current as people join.
+
+    fun observeTable(
+        tableId: String,
+        onChange: (joinCode: String, memberCount: Int) -> Unit
+    ): ListenerRegistration =
+        db.collection("tables").document(tableId)
+            .addSnapshotListener { doc, _ ->
+                if (doc == null || !doc.exists()) return@addSnapshotListener
+                onChange(
+                    doc.getString("joinCode") ?: "",
+                    (doc.get("memberUids") as? List<*>)?.size ?: 0
+                )
+            }
 
     // ---- joining one ----
     // Two writes in one update: your uid into the array, your character into
