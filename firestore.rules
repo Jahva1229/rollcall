@@ -25,6 +25,14 @@ service cloud.firestore {
                == [me()].toSet();
     }
 
+    // A lifetime stats read spans every table at once, so it cannot name a
+    // tableId and cannot be checked for membership. It is opened only for
+    // rolls the reader threw themselves, which is all the Stats screen asks
+    // for. Writes are untouched: they still go through the rule below.
+    match /{path=**}/rolls/{rollId} {
+      allow read: if signedIn() && resource.data.rollerUid == me();
+    }
+
     match /tables/{tableId} {
       allow read:   if signedIn();                  // join-by-code must find one
       allow create: if signedIn() && request.resource.data.ownerUid == me();

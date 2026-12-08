@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -14,9 +15,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 // ============================================================
-// The five settings
+// The five settings, plus one stored marker
 // ============================================================
-// Each one changes real behaviour somewhere: sensitivity in the shake
+// Each setting changes real behaviour somewhere: sensitivity in the shake
 // listener, haptics in the roll action, the crit rule in Dice.roll, the
 // default die in the ViewModel on first open.
 
@@ -38,7 +39,11 @@ data class AppSettings(
     val hapticsOn: Boolean = true,
     val defaultDie: Int = 20,
     val critRule: CritRule = CritRule.NAT_20,
-    val theme: ThemeChoice = ThemeChoice.SYSTEM
+    val theme: ThemeChoice = ThemeChoice.SYSTEM,
+    // Not a setting the user picks from a list: the moment they last erased
+    // their stats. Stats count only rolls after it, which erases the numbers
+    // without touching the roll log the whole app depends on being permanent.
+    val statsResetAt: Long = 0L
 )
 
 // ============================================================
@@ -54,6 +59,7 @@ object SettingsRepository {
     private val DEFAULT_DIE = intPreferencesKey("default_die")
     private val CRIT = stringPreferencesKey("crit_rule")
     private val THEME = stringPreferencesKey("theme")
+    private val STATS_RESET = longPreferencesKey("stats_reset_at")
 
     private var store: DataStore<Preferences>? = null
 
@@ -74,7 +80,8 @@ object SettingsRepository {
                 hapticsOn = p[HAPTICS] ?: true,
                 defaultDie = p[DEFAULT_DIE] ?: 20,
                 critRule = enumOr(p[CRIT], CritRule.NAT_20),
-                theme = enumOr(p[THEME], ThemeChoice.SYSTEM)
+                theme = enumOr(p[THEME], ThemeChoice.SYSTEM),
+                statsResetAt = p[STATS_RESET] ?: 0L
             )
         }
     }
@@ -86,6 +93,7 @@ object SettingsRepository {
     suspend fun setDefaultDie(value: Int) = put { it[DEFAULT_DIE] = value }
     suspend fun setCritRule(value: CritRule) = put { it[CRIT] = value.name }
     suspend fun setTheme(value: ThemeChoice) = put { it[THEME] = value.name }
+    suspend fun setStatsResetAt(value: Long) = put { it[STATS_RESET] = value }
 
     private suspend fun put(block: (MutablePreferences) -> Unit) {
         store?.edit(block)

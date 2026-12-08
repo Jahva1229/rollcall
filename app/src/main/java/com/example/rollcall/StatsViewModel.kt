@@ -1,9 +1,12 @@
 package com.example.rollcall
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 // ============================================================
 // Who the numbers are about
@@ -14,15 +17,17 @@ enum class StatsScope(val label: String) { ME("Me"), TABLE("Everyone") }
 // ============================================================
 // The fairness verdict
 // ============================================================
-// A chi-square goodness-of-fit test against a flat distribution. TOO_FEW is
-// the honest answer most of the time: the test means nothing until every
-// face is expected about five times, which is 100 throws on a d20.
+// Worked out with a chi-square goodness-of-fit test against a flat
+// distribution, but the screen only ever shows which of these four it landed
+// on. TOO_FEW is the honest answer most of the time: the test means nothing
+// until every face is expected about five times, which is 100 throws on a
+// d20.
 
-enum class Fairness { TOO_FEW, NO_TEST, FAIR, SUSPECT }
+enum class Fairness { TOO_FEW, NO_TEST, FAIR, SKEWED }
 
-// Critical values at p = 0.05, keyed by degrees of freedom (faces - 1).
-// Only the standard dice are listed, so a typed d7 gets NO_TEST rather than
-// a verdict read off the wrong threshold.
+// Critical values at p = 0.05, keyed by degrees of freedom (faces - 1). Only
+// the standard dice are listed, so a typed d7 reports NO_TEST rather than a
+// verdict read off the wrong threshold.
 private val CHI_CRITICAL_05 = mapOf(
     3 to 7.815,
     5 to 11.070,
@@ -33,17 +38,22 @@ private val CHI_CRITICAL_05 = mapOf(
     99 to 123.225
 )
 
-// Everything the screen draws about one die size.
+// Faces must be expected this often before the test is worth reporting.
+private const val MIN_EXPECTED_PER_FACE = 5
+
 data class DieBreakdown(
     val sides: Int,
     val rolls: Int,
     val throws: Int,
     val counts: List<Int>,          // index 0 is face 1
+    val mostRolled: Int,
+    val mostRolledCount: Int,
+    val leastRolled: Int,
+    val leastRolledCount: Int,
     val observedMean: Double,
     val expectedMean: Double,
-    val chiSquare: Double,
-    val critical: Double?,
     val fairness: Fairness,
+    val throwsNeeded: Int,          // 0 once there are enough to judge
     val crits: Int,
     val fumbles: Int
 )
@@ -53,48 +63,84 @@ data class DieBreakdown(
 data class PlayerLine(
     val name: String,
     val throws: Int,
-    val luck: Double,
-    val crits: Int
+    val luck: Double
 )
 
 data class StatsUiState(
     val loaded: Boolean = false,
+    // Lifetime mode covers every table at once, so it can only ever show
+    // this account's own rolls: there is no scope to choose and no
+    // leaderboard to compare against.
+    val lifetime: Boolean = false,
     val scope: StatsScope = StatsScope.ME,
     val availableSides: List<Int> = emptyList(),
     val selectedSides: Int? = null,
     val die: DieBreakdown? = null,
-    val leaderboard: List<PlayerLine> = emptyList()
+    val leaderboard: List<PlayerLine> = emptyList(),
+    val confirmingErase: Boolean = false
 )
 
 // ============================================================
-// Stats, computed on the device from the roll log
+// Stats, recounted on the device from the roll log
 // ============================================================
-// There is no aggregate counter anywhere: every number here is recounted
-// from the rolls themselves. That costs a little arithmetic and buys the
-// guarantee that the stats and the history can never disagree, and that
-// nobody can inflate a total by writing a bigger number to it.
+// There is no aggregate counter anywhere: every number is recounted from the
+// rolls themselves. That costs a little arithmetic and buys the guarantee
+// that the stats and the history can never disagree, and that no total can
+// be inflated by writing a bigger number to it.
 
 class StatsViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow(StatsUiState())
     val uiState = _uiState.asStateFlow()
 
-    private var tableId: String? = null
+    private var source: String? = null
+    private var started = false
     private var listener: ListenerRegistration? = null
 
-    // Every roll the listener has handed over, unfiltered. Scope and die are
-    // applied here rather than in the query, so switching either is instant
-    // and costs no reads.
+    // Every roll the listener has handed over, unfiltered. Scope, die and the
+    // erase marker are all applied here rather than in the query, so changing
+    // any of them is instant and costs no reads.
     private var all: List<RollStat> = emptyList()
 
-    fun setTable(tableId: String) {
-        if (this.tableId == tableId) return
-        this.tableId = tableId
+    // Rolls from before this moment are left out of every count. Erasing sets
+    // it to now, which zeroes the numbers while leaving the log alone.
+    private var resetAt: Long = 0L
+
+    init {
+        viewModelScope.launch {
+            SettingsRepository.settings().collect { settings ->
+                if (settings.statsResetAt != resetAt) {
+                    resetAt = settings.statsResetAt
+                    recompute()
+                }
+            }
+        }
+    }
+
+    // tableId null means lifetime: this account's rolls across every table.
+    fun setSource(tableId: String?) {
+        if (started && source == tableId) return
+        started = true
+        source = tableId
 
         listener?.remove()
-        listener = RollRepository.observeRollStats(tableId) { stats ->
-            all = stats
-            recompute()
+        _uiState.value = _uiState.value.copy(
+            loaded = false,
+            lifetime = tableId == null,
+            scope = StatsScope.ME
+        )
+
+        listener = if (tableId == null) {
+            val uid = AuthRepository.uid ?: return
+            RollRepository.observeMyRollStats(uid) { stats ->
+                all = stats
+                recompute()
+            }
+        } else {
+            RollRepository.observeRollStats(tableId) { stats ->
+                all = stats
+                recompute()
+            }
         }
     }
 
@@ -110,20 +156,41 @@ class StatsViewModel : ViewModel() {
         recompute()
     }
 
+    fun askErase() = _uiState.update { it.copy(confirmingErase = true) }
+
+    fun cancelErase() = _uiState.update { it.copy(confirmingErase = false) }
+
+    // Nothing is deleted. The marker moves to now, and every count starts
+    // again from here.
+    fun erase() {
+        _uiState.update { it.copy(confirmingErase = false) }
+        viewModelScope.launch {
+            SettingsRepository.setStatsResetAt(System.currentTimeMillis())
+        }
+    }
+
     // ---- the arithmetic ----
 
     private fun recompute() {
         val state = _uiState.value
         val uid = AuthRepository.uid
 
+        // A roll with no timestamp yet was made on this device seconds ago
+        // and has not come back from the server stamped, so it counts.
+        val live = all.filter { it.createdAtMs == 0L || it.createdAtMs > resetAt }
+
         val scoped =
-            if (state.scope == StatsScope.ME) all.filter { it.rollerUid == uid } else all
+            if (state.lifetime || state.scope == StatsScope.ME) {
+                live.filter { it.rollerUid == uid }
+            } else {
+                live
+            }
 
         // Only offer a chip for a die that has actually been thrown.
         val sides = scoped.map { it.sides }.distinct().sorted()
 
-        // Keep the chosen die while it still has rolls in scope; otherwise
-        // fall back to whichever has been thrown most.
+        // Keep the chosen die while it still has rolls, otherwise fall back
+        // to whichever has been thrown most.
         val selected = state.selectedSides?.takeIf { it in sides }
             ?: sides.maxByOrNull { n -> scoped.count { it.sides == n } }
 
@@ -132,7 +199,9 @@ class StatsViewModel : ViewModel() {
             availableSides = sides,
             selectedSides = selected,
             die = selected?.let { breakdown(it, scoped.filter { r -> r.sides == it }) },
-            leaderboard = selected?.let { leaderboard(it) }.orEmpty()
+            leaderboard =
+                if (state.lifetime || selected == null) emptyList()
+                else leaderboard(selected, live)
         )
     }
 
@@ -165,40 +234,47 @@ class StatsViewModel : ViewModel() {
 
         val critical = CHI_CRITICAL_05[sides - 1]
         val fairness = when {
-            expectedPerFace < 5.0 -> Fairness.TOO_FEW
+            expectedPerFace < MIN_EXPECTED_PER_FACE -> Fairness.TOO_FEW
             critical == null -> Fairness.NO_TEST
-            chiSquare > critical -> Fairness.SUSPECT
+            chiSquare > critical -> Fairness.SKEWED
             else -> Fairness.FAIR
         }
+
+        // Ties go to the lower face, so the answer does not jump around
+        // between recounts of the same data.
+        val most = counts.indices.maxByOrNull { counts[it] } ?: 0
+        val least = counts.indices.minByOrNull { counts[it] } ?: 0
 
         return DieBreakdown(
             sides = sides,
             rolls = rolls.size,
             throws = throws,
             counts = counts,
+            mostRolled = most + 1,
+            mostRolledCount = counts[most],
+            leastRolled = least + 1,
+            leastRolledCount = counts[least],
             observedMean = if (throws > 0) sum / throws else 0.0,
             expectedMean = (sides + 1) / 2.0,
-            chiSquare = chiSquare,
-            critical = critical,
             fairness = fairness,
+            throwsNeeded = (sides * MIN_EXPECTED_PER_FACE - throws).coerceAtLeast(0),
             crits = rolls.count { it.isCrit },
             fumbles = rolls.count { it.isFumble }
         )
     }
 
-    // Always across the whole table, whatever the scope: a leaderboard of
-    // one is not a leaderboard.
-    private fun leaderboard(sides: Int): List<PlayerLine> =
-        all.filter { it.sides == sides }
+    // Always across the whole table, whatever the scope: a leaderboard of one
+    // is not a leaderboard.
+    private fun leaderboard(sides: Int, rolls: List<RollStat>): List<PlayerLine> =
+        rolls.filter { it.sides == sides }
             .groupBy { it.rollerName }
-            .map { (name, rolls) ->
-                val faces = rolls.flatMap { it.faces }.filter { it in 1..sides }
+            .map { (name, theirs) ->
+                val faces = theirs.flatMap { it.faces }.filter { it in 1..sides }
                 PlayerLine(
                     name = name,
                     throws = faces.size,
                     luck = if (faces.isEmpty()) 0.0
-                    else faces.sum() / (faces.size.toDouble() * sides),
-                    crits = rolls.count { it.isCrit }
+                    else faces.sum() / (faces.size.toDouble() * sides)
                 )
             }
             .sortedByDescending { it.luck }
