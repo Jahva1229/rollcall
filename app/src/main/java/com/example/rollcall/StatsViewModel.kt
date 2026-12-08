@@ -77,7 +77,8 @@ data class StatsUiState(
     val selectedSides: Int? = null,
     val die: DieBreakdown? = null,
     val leaderboard: List<PlayerLine> = emptyList(),
-    val confirmingErase: Boolean = false
+    val confirmingErase: Boolean = false,
+    val error: String? = null
 )
 
 // ============================================================
@@ -126,21 +127,24 @@ class StatsViewModel : ViewModel() {
         listener?.remove()
         _uiState.value = _uiState.value.copy(
             loaded = false,
+            error = null,
             lifetime = tableId == null,
             scope = StatsScope.ME
         )
 
         listener = if (tableId == null) {
             val uid = AuthRepository.uid ?: return
-            RollRepository.observeMyRollStats(uid) { stats ->
-                all = stats
-                recompute()
-            }
+            RollRepository.observeMyRollStats(
+                uid = uid,
+                onChange = { stats -> all = stats; recompute() },
+                onError = { message -> _uiState.update { it.copy(error = message) } }
+            )
         } else {
-            RollRepository.observeRollStats(tableId) { stats ->
-                all = stats
-                recompute()
-            }
+            RollRepository.observeRollStats(
+                tableId = tableId,
+                onChange = { stats -> all = stats; recompute() },
+                onError = { message -> _uiState.update { it.copy(error = message) } }
+            )
         }
     }
 
@@ -196,6 +200,7 @@ class StatsViewModel : ViewModel() {
 
         _uiState.value = state.copy(
             loaded = true,
+            error = null,
             availableSides = sides,
             selectedSides = selected,
             die = selected?.let { breakdown(it, scoped.filter { r -> r.sides == it }) },

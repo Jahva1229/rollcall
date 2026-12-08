@@ -102,13 +102,17 @@ object RollRepository {
 
     fun observeRollStats(
         tableId: String,
-        onChange: (List<RollStat>) -> Unit
+        onChange: (List<RollStat>) -> Unit,
+        onError: (String) -> Unit
     ): ListenerRegistration =
         db.collection("tables").document(tableId)
             .collection("rolls")
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .limit(500)
-            .addSnapshotListener { snapshot, _ ->
+            .addSnapshotListener { snapshot, error ->
+                // A denied read or a missing index arrives here and nowhere
+                // else. Swallowed, it looks exactly like an empty table.
+                if (error != null) onError(error.message ?: "Could not read rolls.")
                 if (snapshot != null) onChange(snapshot.documents.mapNotNull(::toRollStat))
             }
 
@@ -117,13 +121,17 @@ object RollRepository {
     // open a collection group read for rolls the reader threw themselves.
     fun observeMyRollStats(
         uid: String,
-        onChange: (List<RollStat>) -> Unit
+        onChange: (List<RollStat>) -> Unit,
+        onError: (String) -> Unit
     ): ListenerRegistration =
         db.collectionGroup("rolls")
             .whereEqualTo("rollerUid", uid)
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .limit(1000)
-            .addSnapshotListener { snapshot, _ ->
+            .addSnapshotListener { snapshot, error ->
+                // A denied read or a missing index arrives here and nowhere
+                // else. Swallowed, it looks exactly like an empty table.
+                if (error != null) onError(error.message ?: "Could not read rolls.")
                 if (snapshot != null) onChange(snapshot.documents.mapNotNull(::toRollStat))
             }
 

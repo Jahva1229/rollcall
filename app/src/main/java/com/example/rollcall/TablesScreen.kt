@@ -206,7 +206,7 @@ private fun TableRow(
                         append("Playing as ${table.myCharacterName} · ")
                     }
                     append(if (table.memberCount == 1) "1 player" else "${table.memberCount} players")
-                    if (isOwner) append(" · you own this")
+                    append(if (isOwner) " · Owner" else " · Player")
                 },
                 style = MaterialTheme.typography.bodySmall
             )

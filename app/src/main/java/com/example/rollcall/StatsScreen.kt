@@ -71,6 +71,18 @@ fun StatsScreen(tableId: String?) {
             }
         }
 
+        // A denied read or a missing index shows here rather than leaving the
+        // screen looking merely empty.
+        state.error?.let { message ->
+            item {
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+
         if (die == null) {
             item {
                 Caption(
