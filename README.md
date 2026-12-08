@@ -74,6 +74,18 @@ tables/{tableId}
   tables/{tableId}/reactions/{targetId}_{uid}
 ```
 
+### Security rules
+
+Every access rule the app relies on, in one file at the repo root and published to the Firestore
+console. They were written before any data existed rather than loosened afterwards.
+
+![The Firestore security rules](docs/firestore-rules.png)
+
+The two worth reading closely are `rolls`, where `allow update: if false` is what makes the
+immutability claim enforceable rather than merely promised, and `onlyMyMemberKeyAdded()`, which
+lets a stranger write to a table document they are not yet a member of — but only to add their own
+uid and their own member entry, and nothing else. That is join-by-code.
+
 ---
 
 ## Decisions worth explaining
