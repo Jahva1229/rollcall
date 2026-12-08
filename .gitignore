@@ -15,3 +15,6 @@ local.properties
 # Keystores - never commit a signing key
 *.jks
 *.keystore
+
+# Kotlin build sessions
+.kotlin/
