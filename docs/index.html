@@ -62,11 +62,13 @@
   .screen p{font-size:14.5px;line-height:1.5;margin:0}
 
   /* ---------- shots ---------- */
-  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
-  .shot{aspect-ratio:9/19;border:1.5px dashed var(--rule);border-radius:14px;
-    display:flex;align-items:center;justify-content:center;text-align:center;
-    color:var(--faint);font-size:12.5px;padding:14px;background:var(--card)}
-  .shot img{width:100%;height:100%;object-fit:cover;border-radius:12px;display:block}
+  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:12px}
+  figure{margin:0}
+  .shot{aspect-ratio:720/1484;border:1px solid var(--rule);border-radius:12px;
+    overflow:hidden;background:var(--card)}
+  .shot img{width:100%;height:100%;object-fit:cover;display:block}
+  figcaption{font-size:12px;color:var(--faint);text-align:center;margin-top:9px;line-height:1.4}
+  @media(max-width:560px){.shots{grid-template-columns:repeat(2,1fr)}}
 
   /* ---------- layers ---------- */
   .layer{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:start;
@@ -153,14 +155,17 @@
 <section>
   <div class="wrap">
     <h2>In the app</h2>
-    <!-- Swap each placeholder for a screenshot when you have them, e.g.
-         <div class="shot"><img src="shot-roll.png" alt="The Roll screen"></div>
-         Put the .png files in this same docs/ folder. -->
     <div class="shots">
-      <div class="shot">Roll screen</div>
-      <div class="shot">Table feed<br>with reactions</div>
-      <div class="shot">Stats and the<br>fairness verdict</div>
-      <div class="shot">Tables list</div>
+      <figure><div class="shot"><img src="shot-login.png" alt="The sign-in screen"></div>
+        <figcaption>Sign in</figcaption></figure>
+      <figure><div class="shot"><img src="shot-tables.png" alt="The list of tables you belong to"></div>
+        <figcaption>Your tables</figcaption></figure>
+      <figure><div class="shot"><img src="shot-roll.png" alt="Building a roll"></div>
+        <figcaption>Build a roll</figcaption></figure>
+      <figure><div class="shot"><img src="shot-table.png" alt="The table feed with rolls, chat and reactions"></div>
+        <figcaption>Rolls and chat</figcaption></figure>
+      <figure><div class="shot"><img src="shot-stats.png" alt="The stats screen showing a fairness verdict"></div>
+        <figcaption>Is the die fair?</figcaption></figure>
     </div>
   </div>
 </section>
