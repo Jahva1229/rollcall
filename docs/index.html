@@ -42,7 +42,8 @@
   .lede{font-size:clamp(17px,2.4vw,20px);line-height:1.5;color:var(--soft);
     max-width:60ch;margin-top:18px}
   .lede b{color:var(--ink);font-weight:600}
-  .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
+  .note{font-size:13px;color:var(--faint);margin-top:22px;max-width:46ch}
+  .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
   .btn{display:inline-block;text-decoration:none;font-size:14.5px;font-weight:600;
     padding:11px 20px;border-radius:8px;border:1.5px solid var(--ink);
     background:var(--ink);color:#fff;transition:opacity .15s}
@@ -116,9 +117,11 @@
       <p class="lede">A shared dice roller for tabletop groups. Everyone at a table sees
       every roll <b>the moment it happens</b>, nobody can edit a roll once it's thrown, and
       the stats screen will tell you whether your d20 is <b>actually fair</b>.</p>
+      <p class="note">Debug build, 17&nbsp;MB. Android 7.0 or newer. You'll need to allow
+      install from unknown sources.</p>
       <div class="links">
-        <a class="btn" href="https://github.com/Jahva1229/rollcall">Source on GitHub</a>
-        <a class="btn ghost" href="https://github.com/Jahva1229/rollcall#building-it">Build it yourself</a>
+        <a class="btn" href="rollcall.apk" download>Download the APK</a>
+        <a class="btn ghost" href="https://github.com/Jahva1229/rollcall">Source on GitHub</a>
       </div>
     </div>
   </div>
