@@ -15,8 +15,7 @@ import com.example.rollcall.ui.theme.RollcallTheme
 // ============================================================
 // Two gates, then the app
 // ============================================================
-// Not signed in -> Login. Signed in but no table open -> the Tables list, or
-// lifetime stats.
+// Not signed in -> Login. Signed in but no table open -> the Tables list.
 // A table open -> the tabs. Nothing is pushed on a back stack, so Back never
 // lands on a screen already passed.
 
@@ -54,23 +53,12 @@ class MainActivity : ComponentActivity() {
                     var tableName by rememberSaveable { mutableStateOf("") }
                     var characterName by rememberSaveable { mutableStateOf("") }
 
-                    // Lifetime stats sit beside the Tables list rather than
-                    // inside a table, since they span all of them.
-                    var showMyDice by rememberSaveable { mutableStateOf(false) }
-
                     if (tableId.isEmpty()) {
-                        if (showMyDice) {
-                            MyDiceScreen(onBack = { showMyDice = false })
-                        } else {
-                            TablesScreen(
-                                onEntered = { id, name, character ->
-                                    tableId = id
-                                    tableName = name
-                                    characterName = character
-                                },
-                                onMyDice = { showMyDice = true }
-                            )
-                        }
+                        TablesScreen(onEntered = { id, name, character ->
+                            tableId = id
+                            tableName = name
+                            characterName = character
+                        })
                     } else {
                         AppScaffold(
                             tableId = tableId,

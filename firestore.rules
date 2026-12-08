@@ -25,14 +25,6 @@ service cloud.firestore {
                == [me()].toSet();
     }
 
-    // Lifetime stats read every table at once, so the query cannot name a
-    // tableId and membership cannot be checked. Read is opened only for rolls
-    // the reader threw themselves, which is all the Stats screen asks for.
-    // Writes are untouched - they still go through the nested rule below.
-    match /{path=**}/rolls/{rollId} {
-      allow read: if signedIn() && resource.data.rollerUid == me();
-    }
-
     match /tables/{tableId} {
       allow read:   if signedIn();                  // join-by-code must find one
       allow create: if signedIn() && request.resource.data.ownerUid == me();

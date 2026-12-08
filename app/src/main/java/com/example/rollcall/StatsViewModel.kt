@@ -68,10 +68,6 @@ data class PlayerLine(
 
 data class StatsUiState(
     val loaded: Boolean = false,
-    // Lifetime mode covers every table at once, so it can only ever show
-    // this account's own rolls: there is no scope to choose and no
-    // leaderboard to compare against.
-    val lifetime: Boolean = false,
     val scope: StatsScope = StatsScope.ME,
     val availableSides: List<Int> = emptyList(),
     val selectedSides: Int? = null,
@@ -95,7 +91,6 @@ class StatsViewModel : ViewModel() {
     val uiState = _uiState.asStateFlow()
 
     private var source: String? = null
-    private var started = false
     private var listener: ListenerRegistration? = null
 
     // Every roll the listener has handed over, unfiltered. Scope, die and the
@@ -118,34 +113,18 @@ class StatsViewModel : ViewModel() {
         }
     }
 
-    // tableId null means lifetime: this account's rolls across every table.
-    fun setSource(tableId: String?) {
-        if (started && source == tableId) return
-        started = true
+    fun setTable(tableId: String) {
+        if (source == tableId) return
         source = tableId
 
         listener?.remove()
-        _uiState.value = _uiState.value.copy(
-            loaded = false,
-            error = null,
-            lifetime = tableId == null,
-            scope = StatsScope.ME
-        )
+        _uiState.value = _uiState.value.copy(loaded = false, error = null)
 
-        listener = if (tableId == null) {
-            val uid = AuthRepository.uid ?: return
-            RollRepository.observeMyRollStats(
-                uid = uid,
-                onChange = { stats -> all = stats; recompute() },
-                onError = { message -> _uiState.update { it.copy(error = message) } }
-            )
-        } else {
-            RollRepository.observeRollStats(
-                tableId = tableId,
-                onChange = { stats -> all = stats; recompute() },
-                onError = { message -> _uiState.update { it.copy(error = message) } }
-            )
-        }
+        listener = RollRepository.observeRollStats(
+            tableId = tableId,
+            onChange = { stats -> all = stats; recompute() },
+            onError = { message -> _uiState.update { it.copy(error = message) } }
+        )
     }
 
     // ---- what the screen can change ----
@@ -184,11 +163,7 @@ class StatsViewModel : ViewModel() {
         val live = all.filter { it.createdAtMs == 0L || it.createdAtMs > resetAt }
 
         val scoped =
-            if (state.lifetime || state.scope == StatsScope.ME) {
-                live.filter { it.rollerUid == uid }
-            } else {
-                live
-            }
+            if (state.scope == StatsScope.ME) live.filter { it.rollerUid == uid } else live
 
         // Only offer a chip for a die that has actually been thrown.
         val sides = scoped.map { it.sides }.distinct().sorted()
@@ -205,8 +180,7 @@ class StatsViewModel : ViewModel() {
             selectedSides = selected,
             die = selected?.let { breakdown(it, scoped.filter { r -> r.sides == it }) },
             leaderboard =
-                if (state.lifetime || selected == null) emptyList()
-                else leaderboard(selected, live)
+                if (selected == null) emptyList() else leaderboard(selected, live)
         )
     }
 

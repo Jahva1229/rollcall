@@ -36,7 +36,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 @Composable
 fun TablesScreen(
     onEntered: (tableId: String, tableName: String, characterName: String) -> Unit,
-    onMyDice: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TablesViewModel = viewModel()
 ) {
@@ -49,21 +48,11 @@ fun TablesScreen(
     ) {
 
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 20.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Your tables",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.weight(1f)
-                )
-                // Stats for every table at once, so they are reachable
-                // without opening one.
-                TextButton(onClick = onMyDice) { Text("My dice") }
-            }
+            Text(
+                "Your tables",
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(top = 20.dp)
+            )
         }
 
         // Errors belong at the top. Below the form they sit off the bottom of

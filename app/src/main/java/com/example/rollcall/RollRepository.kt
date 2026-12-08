@@ -95,10 +95,9 @@ object RollRepository {
             }
 
     // ---- reading, for Stats ----
-    // Two queries over the same documents. One table's worth comes from its
-    // own subcollection; a lifetime total needs every table at once, which is
-    // what a collection group query is for. Both are capped, and both drop a
-    // roll whose notation will not parse rather than guessing at it.
+    // A deeper window than the feed, capped so one table can never pull an
+    // unbounded number of documents. Rolls whose notation will not parse are
+    // dropped rather than guessed at.
 
     fun observeRollStats(
         tableId: String,
@@ -109,25 +108,6 @@ object RollRepository {
             .collection("rolls")
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .limit(500)
-            .addSnapshotListener { snapshot, error ->
-                // A denied read or a missing index arrives here and nowhere
-                // else. Swallowed, it looks exactly like an empty table.
-                if (error != null) onError(error.message ?: "Could not read rolls.")
-                if (snapshot != null) onChange(snapshot.documents.mapNotNull(::toRollStat))
-            }
-
-    // Every roll this account has ever made, in any table, including tables
-    // it has since left. The uid filter is not a convenience: the rules only
-    // open a collection group read for rolls the reader threw themselves.
-    fun observeMyRollStats(
-        uid: String,
-        onChange: (List<RollStat>) -> Unit,
-        onError: (String) -> Unit
-    ): ListenerRegistration =
-        db.collectionGroup("rolls")
-            .whereEqualTo("rollerUid", uid)
-            .orderBy("createdAt", Query.Direction.DESCENDING)
-            .limit(1000)
             .addSnapshotListener { snapshot, error ->
                 // A denied read or a missing index arrives here and nowhere
                 // else. Swallowed, it looks exactly like an empty table.

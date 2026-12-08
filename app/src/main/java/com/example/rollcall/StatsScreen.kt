@@ -13,12 +13,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,13 +34,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 // test behind it is a chi-square goodness-of-fit against a flat die; none of
 // that arithmetic is shown, because "looks fair" is the answer to the
 // question actually being asked.
-//
-// tableId null means lifetime: this account's rolls across every table.
 
 @Composable
-fun StatsScreen(tableId: String?) {
+fun StatsScreen(tableId: String) {
     val vm: StatsViewModel = viewModel()
-    LaunchedEffect(tableId) { vm.setSource(tableId) }
+    LaunchedEffect(tableId) { vm.setTable(tableId) }
     val state by vm.uiState.collectAsStateWithLifecycle()
 
     val die = state.die
@@ -55,18 +50,14 @@ fun StatsScreen(tableId: String?) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // ---- whose rolls ----
-        // Only a table can be read two ways. A lifetime total spans tables
-        // nobody else is necessarily in, so it is always just this account.
-        if (!state.lifetime) {
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatsScope.entries.forEach { scope ->
-                        FilterChip(
-                            selected = state.scope == scope,
-                            onClick = { vm.setScope(scope) },
-                            label = { Text(scope.label) }
-                        )
-                    }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatsScope.entries.forEach { scope ->
+                    FilterChip(
+                        selected = state.scope == scope,
+                        onClick = { vm.setScope(scope) },
+                        label = { Text(scope.label) }
+                    )
                 }
             }
         }
@@ -88,7 +79,6 @@ fun StatsScreen(tableId: String?) {
                 Caption(
                     when {
                         !state.loaded -> "Counting rolls…"
-                        state.lifetime -> "No rolls counted yet."
                         state.scope == StatsScope.ME -> "You have not rolled at this table yet."
                         else -> "Nobody has rolled at this table yet."
                     }
@@ -188,26 +178,23 @@ fun StatsScreen(tableId: String?) {
         }
 
         // ---- starting over ----
-        // Lifetime only, because this is the screen that claims to hold
-        // everything. Nothing is deleted: see StatsViewModel.erase.
-        if (state.lifetime) {
-            item {
-                if (state.confirmingErase) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Caption("Counts start again from now. Your rolls stay in each table's log.")
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { vm.erase() }) { Text("Erase") }
-                            TextButton(onClick = { vm.cancelErase() }) { Text("Cancel") }
-                        }
+        // The marker is per device, not per table, so this clears the counts
+        // everywhere. Nothing is deleted: see StatsViewModel.erase.
+        item {
+            if (state.confirmingErase) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Caption("Counts start again from now. Your rolls stay in each table's log.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { vm.erase() }) { Text("Erase") }
+                        TextButton(onClick = { vm.cancelErase() }) { Text("Cancel") }
                     }
-                } else {
-                    TextButton(onClick = { vm.askErase() }) { Text("Erase all stats") }
                 }
+            } else {
+                TextButton(onClick = { vm.askErase() }) { Text("Erase all stats") }
             }
         }
     }
 }
-
 // ============================================================
 // The verdict, and nothing more than the verdict
 // ============================================================
@@ -318,28 +305,3 @@ private fun times(count: Int) = if (count == 1) "once" else "$count times"
 private fun fmt(value: Double) = "%.1f".format(value)
 
 private fun pct(value: Double) = "%.0f%%".format(value * 100)
-
-// ============================================================
-// Lifetime stats as its own route
-// ============================================================
-// Reached from the Tables screen, so it is readable without being at a table
-// at all. Same screen, no tableId.
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MyDiceScreen(onBack: () -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("My dice") },
-                navigationIcon = {
-                    TextButton(onClick = onBack) { Text("Tables") }
-                }
-            )
-        }
-    ) { padding ->
-        Column(modifier = Modifier.padding(padding)) {
-            StatsScreen(tableId = null)
-        }
-    }
-}
