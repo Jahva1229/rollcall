@@ -9,6 +9,18 @@ import com.google.firebase.firestore.Query
 // Rolls in a table's feed
 // ============================================================
 
+// What Stats needs from a roll: who threw it, what die, and every face that
+// came up. Fairness is about the dice themselves, so this keeps all of them,
+// not just the ones that counted toward a total.
+data class RollStat(
+    val rollerUid: String,
+    val rollerName: String,
+    val sides: Int,
+    val faces: List<Int>,
+    val isCrit: Boolean,
+    val isFumble: Boolean
+)
+
 object RollRepository {
 
     private val db = FirebaseFirestore.getInstance()
@@ -73,6 +85,42 @@ object RollRepository {
                                 ?: System.currentTimeMillis(),
                             label = doc.getString("label") ?: "",
                             total = (doc.getLong("total") ?: 0L).toInt(),
+                            isCrit = doc.getBoolean("isCrit") ?: false,
+                            isFumble = doc.getBoolean("isFumble") ?: false
+                        )
+                    }
+                )
+            }
+
+    // ---- reading, for Stats ----
+    // A deeper window than the feed, capped so one table can never pull an
+    // unbounded number of documents. Rolls whose notation will not parse are
+    // dropped rather than guessed at.
+
+    fun observeRollStats(
+        tableId: String,
+        onChange: (List<RollStat>) -> Unit
+    ): ListenerRegistration =
+        db.collection("tables").document(tableId)
+            .collection("rolls")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .limit(500)
+            .addSnapshotListener { snapshot, _ ->
+                if (snapshot == null) return@addSnapshotListener
+                onChange(
+                    snapshot.documents.mapNotNull { doc ->
+                        val sides = Dice.sidesOf(doc.getString("notation") ?: "")
+                            ?: return@mapNotNull null
+                        val faces = (doc.get("dice") as? List<*>)
+                            ?.mapNotNull { (it as? Number)?.toInt() }
+                            .orEmpty()
+                        if (faces.isEmpty()) return@mapNotNull null
+
+                        RollStat(
+                            rollerUid = doc.getString("rollerUid") ?: "",
+                            rollerName = doc.getString("rollerName") ?: "?",
+                            sides = sides,
+                            faces = faces,
                             isCrit = doc.getBoolean("isCrit") ?: false,
                             isFumble = doc.getBoolean("isFumble") ?: false
                         )

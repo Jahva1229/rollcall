@@ -60,10 +60,12 @@ fun AppScaffold(
                 TabRow(selectedTabIndex = tab) {
                     Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Roll") })
                     Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Table") })
+                    Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Stats") })
                 }
                 when (tab) {
                     0 -> RollScreen(tableId, tableName, characterName)
-                    else -> TableScreen(tableId, characterName)
+                    1 -> TableScreen(tableId, characterName)
+                    else -> StatsScreen(tableId)
                 }
             }
         }
