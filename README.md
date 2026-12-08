@@ -1,7 +1,7 @@
 # Rolltally
 
 A shared dice roller for tabletop groups. Everyone at a table sees every roll the moment it
-happens, nobody can edit a roll once it is thrown, and the Stats screen will tell you whether your
+happens; nobody can edit a roll once it is thrown, and the Stats screen will tell you whether your
 d20 is actually fair.
 
 CS 4720 Mobile Application Development — final project, solo. Android, Kotlin, Jetpack Compose,
@@ -28,56 +28,6 @@ can be Thornbeak in one campaign and Maple in another.
 `2d20kl1-2`. `kh`/`kl` keep the highest or lowest *n* dice, which is how advantage and
 disadvantage actually work — roll two, keep one.
 
----
-
-## Building it
-
-Open the project in Android Studio and press Run. Or from the command line:
-
-```bash
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-Tooling versions, all pinned in `gradle/libs.versions.toml`:
-
-| | |
-|---|---|
-| Gradle | 9.5.0 (wrapper included) |
-| Android Gradle Plugin | 9.3.3 |
-| Kotlin | 2.2.10 |
-| Compose BOM | 2026.02.01 |
-| Firebase BOM | 33.7.0 |
-| compileSdk / targetSdk | 37 |
-| minSdk | 24 |
-| Java target | 11 |
-
-### Firebase
-
-`app/google-services.json` is committed, so the app points at a working Firebase project out of
-the box. That file is not a secret — it is a project identifier, and all access control lives in
-the security rules. If you point it at your own Firebase project instead, you need three things:
-
-1. **Authentication** → Email/Password enabled. Skipping this is the one failure that looks like a
-   bug in the app: account creation returns `CONFIGURATION_NOT_FOUND`.
-2. **Cloud Firestore** created in production mode.
-3. **The rules in `firestore.rules`** pasted into Firestore → Rules → Publish. The defaults deny
-   everything, so nothing works until you do.
-
-No composite indexes are needed. Every query is either a single-field equality or an ordered read
-of one subcollection, which Firestore indexes automatically.
-
-### Testing the shake
-
-The emulator has no accelerometer, so feed it one:
-
-```bash
-adb -s emulator-5554 emu sensor set acceleration 0:30:0
-adb -s emulator-5554 emu sensor set acceleration 0:9.8:0
-```
-
-The first line is the shake, the second puts gravity back. Extended Controls → Virtual sensors →
-Move does the same thing by hand.
 
 ---
 
@@ -94,8 +44,6 @@ Data         AuthRepository  TableRepository  RollRepository
              MessageRepository  ReactionRepository  SettingsRepository
 Sources      Firebase Auth   Cloud Firestore   DataStore   Accelerometer
 ```
-
-Three rules hold the whole thing together:
 
 - **Screens draw state and raise events.** Nothing in the Screens layer imports Firebase. Each one
   reads a single immutable `UiState` from a `StateFlow` and calls ViewModel functions.
