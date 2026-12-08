@@ -1,4 +1,4 @@
-# Rolltally
+# Rollcall
 
 A shared dice roller for tabletop groups. Everyone at a table sees every roll the moment it
 happens; nobody can edit a roll once it is thrown, and the Stats screen will tell you whether your
