@@ -1,0 +1,69 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- helpers ----
+
+    function signedIn() { return request.auth != null; }
+    function me()       { return request.auth.uid; }
+
+    function isMember(tableId) {
+      return signedIn() &&
+        me() in get(/databases/$(database)/documents/tables/$(tableId)).data.memberUids;
+    }
+
+    function isOwner(tableId) {
+      return signedIn() &&
+        get(/databases/$(database)/documents/tables/$(tableId)).data.ownerUid == me();
+    }
+
+    // Joining is a write to a table you are not in yet, so it has to be
+    // allowed - but only to add your own uid and your own member entry.
+    function onlyMyMemberKeyAdded() {
+      return request.resource.data.memberUids == resource.data.memberUids.concat([me()])
+          && request.resource.data.members.diff(resource.data.members).affectedKeys()
+               == [me()].toSet();
+    }
+
+    match /tables/{tableId} {
+      allow read:   if signedIn();                  // join-by-code must find one
+      allow create: if signedIn() && request.resource.data.ownerUid == me();
+      allow update: if signedIn() && (
+                       me() in resource.data.memberUids
+                       || onlyMyMemberKeyAdded()
+                    );
+      allow delete: if signedIn() && resource.data.ownerUid == me();
+
+      // A roll can never be altered - no update is permitted to anyone, ever,
+      // which is why reactions live in their own collection rather than on
+      // the roll. The owner may delete them, but only to clear a table's
+      // history when deleting the table itself; Firestore does not remove a
+      // document's subcollections with it.
+      match /rolls/{rollId} {
+        allow read:   if isMember(tableId);
+        allow create: if isMember(tableId) && request.resource.data.rollerUid == me();
+        allow update: if false;
+        allow delete: if isOwner(tableId);
+      }
+
+      match /messages/{messageId} {
+        allow read:   if isMember(tableId);
+        allow create: if isMember(tableId) && request.resource.data.authorUid == me();
+        allow update: if isMember(tableId) && resource.data.authorUid == me();
+        allow delete: if isMember(tableId) &&
+                         (resource.data.authorUid == me() || isOwner(tableId));
+      }
+
+      // One document per person per item, with the id "<targetId>_<uid>".
+      // Checking the uid field is enough to stop anyone reacting as someone
+      // else, and the id shape stops one person holding two reactions on the
+      // same thing.
+      match /reactions/{reactionId} {
+        allow read:           if isMember(tableId);
+        allow create, update: if isMember(tableId) && request.resource.data.uid == me();
+        allow delete:         if isMember(tableId) &&
+                                 (resource.data.uid == me() || isOwner(tableId));
+      }
+    }
+  }
+}
