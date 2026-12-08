@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rolltally — a shared dice roller for tabletop groups</title>
+<meta name="description" content="Rolltally is an Android app where everyone at a table sees every dice roll the moment it happens, no roll can be edited once thrown, and a fairness test tells you whether your d20 is honest.">
+<style>
+  :root{
+    --ink:#161A20; --soft:#4A5260; --faint:#868F9C;
+    --paper:#FFFFFF; --card:#FAFBFC; --band:#F4F6F8; --rule:#E2E6EB;
+    --brass:#8A5214; --brassbg:#FBF4EA;
+    --teal:#1F6B57; --tealbg:#EEF6F3;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    background:var(--paper); color:var(--ink);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:860px;margin:0 auto;padding:0 24px}
+  section{padding:52px 0;border-top:1px solid var(--rule)}
+  section:first-of-type{border-top:0}
+
+  h1{font-size:clamp(34px,6vw,52px);line-height:1.08;letter-spacing:-1.2px;font-weight:650}
+  h2{font-size:12px;font-weight:700;letter-spacing:2.2px;text-transform:uppercase;
+     color:var(--brass);margin-bottom:22px}
+  h3{font-size:17px;font-weight:650;margin-bottom:5px;letter-spacing:-.2px}
+  p{color:var(--soft);max-width:66ch}
+  p+p{margin-top:14px}
+  strong{color:var(--ink);font-weight:650}
+  code{font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+       background:var(--band);padding:1px 5px;border-radius:4px;color:var(--ink)}
+
+  /* ---------- hero ---------- */
+  header{padding:64px 0 52px;border-bottom:1px solid var(--rule)}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:650;
+    letter-spacing:1.4px;text-transform:uppercase;color:var(--brass);
+    background:var(--brassbg);border:1px solid #EBDCC6;border-radius:100px;padding:6px 14px;
+    margin-bottom:22px}
+  .lede{font-size:clamp(17px,2.4vw,20px);line-height:1.5;color:var(--soft);
+    max-width:60ch;margin-top:18px}
+  .lede b{color:var(--ink);font-weight:600}
+  .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
+  .btn{display:inline-block;text-decoration:none;font-size:14.5px;font-weight:600;
+    padding:11px 20px;border-radius:8px;border:1.5px solid var(--ink);
+    background:var(--ink);color:#fff;transition:opacity .15s}
+  .btn:hover{opacity:.84}
+  .btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
+  .btn.ghost:hover{border-color:var(--ink);opacity:1}
+  .heroflex{display:flex;gap:34px;align-items:flex-start}
+  .heroflex svg{flex:0 0 auto;margin-top:6px}
+  @media(max-width:620px){.heroflex svg{display:none}}
+
+  /* ---------- screen list ---------- */
+  .screens{display:grid;grid-template-columns:repeat(auto-fit,minmax(238px,1fr));gap:1px;
+    background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+  .screen{background:var(--card);padding:18px 19px}
+  .screen .k{font:12px/1 ui-monospace,Menlo,Consolas,monospace;color:var(--brass);
+    font-weight:700;letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;display:block}
+  .screen p{font-size:14.5px;line-height:1.5;margin:0}
+
+  /* ---------- shots ---------- */
+  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+  .shot{aspect-ratio:9/19;border:1.5px dashed var(--rule);border-radius:14px;
+    display:flex;align-items:center;justify-content:center;text-align:center;
+    color:var(--faint);font-size:12.5px;padding:14px;background:var(--card)}
+  .shot img{width:100%;height:100%;object-fit:cover;border-radius:12px;display:block}
+
+  /* ---------- layers ---------- */
+  .layer{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:start;
+    padding:15px 0;border-bottom:1px solid var(--rule)}
+  .layer:last-child{border-bottom:0}
+  .layer b{font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+    color:var(--ink);padding-top:2px}
+  .layer p{font-size:14.5px;margin:0}
+  .layer .files{font:12.5px/1.7 ui-monospace,Menlo,Consolas,monospace;color:var(--faint);
+    margin-top:6px;display:block}
+  @media(max-width:560px){.layer{grid-template-columns:1fr;gap:6px}}
+
+  /* ---------- decisions ---------- */
+  .why{border-left:3px solid var(--brass);padding:3px 0 3px 18px;margin-bottom:26px}
+  .why:last-child{margin-bottom:0}
+  .why.t{border-left-color:var(--teal)}
+  .why p{font-size:15px;margin-top:4px}
+
+  /* ---------- stack + limits ---------- */
+  .pills{display:flex;flex-wrap:wrap;gap:8px}
+  .pill{font-size:13px;font-weight:550;color:var(--teal);background:var(--tealbg);
+    border:1px solid #D4E7E0;border-radius:6px;padding:5px 11px}
+  ul{list-style:none;max-width:66ch}
+  ul li{position:relative;padding-left:20px;margin-bottom:11px;color:var(--soft);font-size:15px}
+  ul li:before{content:"";position:absolute;left:3px;top:9px;width:5px;height:5px;
+    border-radius:50%;background:var(--rule)}
+  ul li b{color:var(--ink)}
+
+  footer{border-top:1px solid var(--rule);padding:30px 0 50px;color:var(--faint);font-size:13.5px}
+  footer a{color:var(--soft)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap heroflex">
+    <svg width="58" height="66" viewBox="0 0 56 64" fill="none" aria-hidden="true">
+      <path d="M28 2 53 16.5v31L28 62 3 47.5v-31L28 2z" fill="#FBF4EA" stroke="#8A5214" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M28 13 44 41H12L28 13z" stroke="#8A5214" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M28 2v11M3 16.5 12 41M53 16.5 44 41M12 41 28 62M44 41 28 62" stroke="#8A5214" stroke-width="1.1" opacity=".45"/>
+    </svg>
+    <div>
+      <span class="badge">CS 4720 · Final project</span>
+      <h1>Rolltally</h1>
+      <p class="lede">A shared dice roller for tabletop groups. Everyone at a table sees
+      every roll <b>the moment it happens</b>, nobody can edit a roll once it's thrown, and
+      the stats screen will tell you whether your d20 is <b>actually fair</b>.</p>
+      <div class="links">
+        <a class="btn" href="https://github.com/Jahva1229/rollcall">Source on GitHub</a>
+        <a class="btn ghost" href="https://github.com/Jahva1229/rollcall#building-it">Build it yourself</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>What it does</h2>
+    <p>Sign in, then create a table or join one with a five-character code. A table is a group,
+    and everyone in it shares one live roll log. You choose a character name <em>per table</em>,
+    so the same account can be Thornbeak in one campaign and Maple in another.</p>
+    <p style="margin-bottom:26px">The notation field parses what you type — <code>2d6</code>,
+    <code>d20+5</code>, <code>4d6kh3</code>, <code>2d20kl1-2</code>. <code>kh</code> and
+    <code>kl</code> keep the highest or lowest dice, which is what advantage and disadvantage
+    actually are: roll two, keep one.</p>
+
+    <div class="screens">
+      <div class="screen"><span class="k">Login</span>
+        <p>Email and password. Sign in or create an account.</p></div>
+      <div class="screen"><span class="k">Tables</span>
+        <p>Every table you own or joined, with your role and its player count. Create, join by code, leave, delete.</p></div>
+      <div class="screen"><span class="k">Roll</span>
+        <p>Die chips, count and modifier steppers, typed notation, advantage, shake to roll, and the table's live feed.</p></div>
+      <div class="screen"><span class="k">Table</span>
+        <p>The join code, and the roll log and chat merged into one feed with reactions.</p></div>
+      <div class="screen"><span class="k">Stats</span>
+        <p>Whether the die looks fair, the most and least rolled face, a histogram of every throw, and a luck leaderboard.</p></div>
+      <div class="screen"><span class="k">Settings</span>
+        <p>Shake sensitivity, haptics, default die, what counts as a critical hit, light or dark.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>In the app</h2>
+    <!-- Swap each placeholder for a screenshot when you have them, e.g.
+         <div class="shot"><img src="shot-roll.png" alt="The Roll screen"></div>
+         Put the .png files in this same docs/ folder. -->
+    <div class="shots">
+      <div class="shot">Roll screen</div>
+      <div class="shot">Table feed<br>with reactions</div>
+      <div class="shot">Stats and the<br>fairness verdict</div>
+      <div class="shot">Tables list</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>How it's built</h2>
+    <p style="margin-bottom:24px">Twenty-two Kotlin files in one package. State flows up, events
+    flow down, and nothing in the UI layer talks to Firebase directly.</p>
+
+    <div class="layer">
+      <b>Screens</b>
+      <div><p>Jetpack Compose. Each one reads a single immutable <code>UiState</code> from a
+      <code>StateFlow</code> and calls ViewModel functions. Not one of them imports Firebase.</p>
+      <span class="files">MainActivity · AuthGate · LoginScreen · TablesScreen · AppScaffold · RollScreen · TableScreen · StatsScreen · SettingsScreen</span></div>
+    </div>
+    <div class="layer">
+      <b>State</b>
+      <div><p>ViewModels own every action and survive rotation. They also own the Firestore
+      snapshot listeners and remove every one in <code>onCleared</code> — a leaked listener keeps
+      billing and fires into a dead screen. <code>Dice</code> is pure Kotlin with no Android
+      imports, so it can be reasoned about on paper.</p>
+      <span class="files">RollViewModel · TableViewModel · TablesViewModel · StatsViewModel · SettingsViewModel · Dice</span></div>
+    </div>
+    <div class="layer">
+      <b>Data</b>
+      <div><p><code>object</code> singletons, and the only files that know a backend exists.
+      Swapping Firestore for something else would touch six files and no screens.</p>
+      <span class="files">AuthRepository · TableRepository · RollRepository · MessageRepository · ReactionRepository · SettingsRepository</span></div>
+    </div>
+    <div class="layer">
+      <b>Sources</b>
+      <div><p>Firebase Auth, Cloud Firestore behind hand-written security rules, DataStore for
+      settings, and the accelerometer.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Decisions worth explaining</h2>
+
+    <div class="why">
+      <h3>A roll can never be altered</h3>
+      <p>The security rules allow <code>create</code> and deny <code>update</code> to everyone,
+      forever. That's the reason this is a Firestore app and not a calculator — the whole point is
+      other people trusting the number. It's also why reactions live in their own collection
+      instead of as a field on the roll, since reacting would otherwise be an update.</p>
+    </div>
+
+    <div class="why t">
+      <h3>The roller's name is copied onto every roll</h3>
+      <p>Firestore has no joins, so the alternative is one extra read per row just to draw a feed.
+      The copy also freezes the name at roll time, so the log still reads correctly after someone
+      renames a character or leaves the table.</p>
+    </div>
+
+    <div class="why">
+      <h3>Critical hits are stored, not computed</h3>
+      <p>The crit threshold is a user setting. Worked out when a roll is <em>read</em>, the same
+      roll would show as a critical hit on one phone and not another.</p>
+    </div>
+
+    <div class="why t">
+      <h3>Stats keep no running totals</h3>
+      <p>Every number on the stats screen is recounted from the roll log on the device. That costs
+      a little arithmetic and buys two things: the stats and the history can never disagree, and
+      there's no counter a client could inflate by writing a bigger number to it.</p>
+    </div>
+
+    <div class="why">
+      <h3>Fairness counts every face thrown</h3>
+      <p>Including the dice advantage threw away — fairness is a property of the die, not of what
+      the roll used. A chi-square goodness-of-fit test against a flat distribution decides it, and
+      the screen shows none of that arithmetic, because <em>looks fair</em> is the answer to the
+      question being asked. There's no verdict at all until each face is expected about five times,
+      which is 100 throws on a d20.</p>
+    </div>
+
+    <div class="why t">
+      <h3>Erasing your stats deletes nothing</h3>
+      <p>It writes a timestamp and counts only rolls after it. Deleting rolls would contradict the
+      immutability rule above, and would punch holes in other players' feeds.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Built with</h2>
+    <div class="pills">
+      <span class="pill">Kotlin 2.2</span>
+      <span class="pill">Jetpack Compose</span>
+      <span class="pill">Material 3</span>
+      <span class="pill">Firebase Auth</span>
+      <span class="pill">Cloud Firestore</span>
+      <span class="pill">DataStore</span>
+      <span class="pill">SensorManager</span>
+      <span class="pill">minSdk 24</span>
+      <span class="pill">targetSdk 37</span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Known limitations</h2>
+    <ul>
+      <li><b>Stats read a capped window</b> of the most recent 500 rolls in a table. Real
+      aggregation belongs in a Cloud Function, which this project doesn't use.</li>
+      <li><b>Any signed-in user can read any table document.</b> Join-by-code has to find a table
+      before you're a member of it, so table names and join codes aren't private between accounts.
+      Rolls, messages and reactions are members-only.</li>
+      <li><b>Stats are per table.</b> There's no lifetime view across every table you've played in.
+      The data model would support one, but it needs its own index and its own security rule, and
+      it was cut rather than carried half-finished.</li>
+      <li><b>Erasing stats is per-install</b> and applies to every table at once. The marker lives
+      on one device, so reinstalling brings the old numbers back.</li>
+      <li><b>The shake detector is a plain threshold</b> on accelerometer magnitude with a cooldown.
+      No gyroscope, and the right sensitivity differs by device — hence the setting.</li>
+      <li><b>Deleting a table is client-side and not atomic.</b> Interrupt it and some rolls or
+      messages are left with no parent.</li>
+      <li><b>No automated tests.</b> <code>Dice.kt</code> has no Android imports specifically so it
+      can be unit tested on the JVM, but the tests aren't written.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    Rolltally · CS 4720 Mobile Application Development · Elijah Smith ·
+    <a href="https://github.com/Jahva1229/rollcall">github.com/Jahva1229/rollcall</a>
+  </div>
+</footer>
+
+</body>
+</html>
